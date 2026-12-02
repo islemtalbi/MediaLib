@@ -1,0 +1,71 @@
+﻿@inject MediaLibApi Api
+@inject IJSRuntime JS
+
+@if (message is not null) { <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div> }
+
+<button class="btn btn-primary mb-3" @onclick="Nouveau"><i class="bi bi-plus-lg"></i> Nouvel auteur</button>
+
+@if (form is not null)
+{
+    <EditForm Model="form" OnValidSubmit="Enregistrer" class="panel mb-4">
+        <h5 class="mb-3">@(editId is null ? "Nouvel auteur" : "Modifier l'auteur")</h5>
+        <DataAnnotationsValidator /><ValidationSummary />
+        <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Nom</label><InputText class="form-control" @bind-Value="form.Nom" /></div>
+            <div class="col-md-6"><label class="form-label">Prénom</label><InputText class="form-control" @bind-Value="form.Prenom" /></div>
+            <div class="col-12"><label class="form-label">Biographie</label><InputTextArea class="form-control" rows="3" @bind-Value="form.Biographie" /></div>
+        </div>
+        <div class="mt-3">
+            <button class="btn btn-primary"><i class="bi bi-check2"></i> Enregistrer</button>
+            <button type="button" class="btn btn-outline-secondary ms-2" @onclick="() => form = null">Annuler</button>
+        </div>
+    </EditForm>
+}
+
+<table class="table table-hover">
+    <thead><tr><th>Nom</th><th>Prénom</th><th>Biographie</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var a in auteurs)
+    {
+        <tr>
+            <td class="fw-semibold">@a.Nom</td>
+            <td>@a.Prenom</td>
+            <td class="text-muted small">@(a.Biographie is { Length: > 60 } b ? b[..60] + "…" : a.Biographie)</td>
+            <td class="text-end">
+                <button class="btn btn-sm btn-outline-primary" @onclick="() => Editer(a)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger" @onclick="() => Supprimer(a)"><i class="bi bi-trash"></i></button>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+@code {
+    private List<AuteurDto> auteurs = [];
+    private AuteurCreateDto? form;
+    private int? editId;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync() => await Charger();
+    private async Task Charger() => auteurs = (await Api.AuteursAsync()).Value ?? [];
+    private void Nouveau() { editId = null; form = new(); }
+    private void Editer(AuteurDto a) { editId = a.Id; form = new() { Nom = a.Nom, Prenom = a.Prenom, Biographie = a.Biographie }; }
+
+    private async Task Enregistrer()
+    {
+        var r = editId is null ? await Api.CreerAuteurAsync(form!) : await Api.ModifierAuteurAsync(editId.Value, form!);
+        ok = r.Ok;
+        message = r.Ok ? "Auteur enregistré." : r.Error;
+        if (r.Ok) { form = null; await Charger(); }
+    }
+
+    private async Task Supprimer(AuteurDto a)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Supprimer {a.Prenom} {a.Nom} ?")) return;
+        var r = await Api.SupprimerAuteurAsync(a.Id);
+        ok = r.Ok;
+        message = r.Ok ? "Auteur supprimé." : r.Error;
+        if (r.Ok) await Charger();
+    }
+}

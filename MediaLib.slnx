@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="MediaLib.Catalog.Api/MediaLib.Catalog.Api.csproj" />
+  <Project Path="MediaLib.Gateway/MediaLib.Gateway.csproj" Id="507d31b8-941d-4241-a03a-1e8bc7f06d5d" />
+  <Project Path="MediaLib.Identity.Api/MediaLib.Identity.Api.csproj" Id="ad25141e-9b00-4490-b45e-360ccc44a36a" />
+  <Project Path="MediaLib.Loans.Api/MediaLib.Loans.Api.csproj" Id="aa3676e5-f1ed-40f5-9d7e-0f3bf85e12e4" />
+  <Project Path="MediaLib.Shared/MediaLib.Shared.csproj" />
+  <Project Path="MediaLib.Web/MediaLib.Web.Client/MediaLib.Web.Client.csproj" Id="699fe64c-82de-4154-9534-c588bd71c8a4" />
+  <Project Path="MediaLib.Web/MediaLib.Web/MediaLib.Web.csproj" Id="0d1fa31a-d2ef-4bde-83e8-30b0b0fb57cd" />
+</Solution>

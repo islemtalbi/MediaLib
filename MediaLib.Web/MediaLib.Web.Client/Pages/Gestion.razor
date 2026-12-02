@@ -1,0 +1,22 @@
+﻿@page "/gestion"
+@attribute [Authorize(Roles = "Bibliothecaire,Admin")]
+
+<PageTitle>Gestion du catalogue</PageTitle>
+<div class="page-header"><h1><i class="bi bi-gear"></i> Gestion du catalogue</h1></div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link @(onglet == "livres" ? "active" : "")" @onclick='() => onglet = "livres"'><i class="bi bi-book"></i> Livres</button></li>
+    <li class="nav-item"><button class="nav-link @(onglet == "auteurs" ? "active" : "")" @onclick='() => onglet = "auteurs"'><i class="bi bi-person-lines-fill"></i> Auteurs</button></li>
+    <li class="nav-item"><button class="nav-link @(onglet == "categories" ? "active" : "")" @onclick='() => onglet = "categories"'><i class="bi bi-tags"></i> Catégories</button></li>
+</ul>
+
+@switch (onglet)
+{
+    case "livres": <GestionLivres /> break;
+    case "auteurs": <GestionAuteurs /> break;
+    case "categories": <GestionCategories /> break;
+}
+
+@code {
+    private string onglet = "livres";
+}

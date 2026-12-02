@@ -1,0 +1,59 @@
+﻿@page "/profil"
+@attribute [Authorize]
+@inject MediaLibApi Api
+
+<PageTitle>Mon profil</PageTitle>
+<div class="page-header"><h1><i class="bi bi-person-circle"></i> Mon profil</h1></div>
+
+@if (profil is null)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="panel text-center">
+                <div class="auth-icon"><i class="bi bi-person"></i></div>
+                <h5>@profil.Prenom @profil.Nom</h5>
+                <p class="text-muted mb-2">@profil.Email</p>
+                @foreach (var r in profil.Roles) { <span class="pill pill-ok">@r</span> }
+                <p class="small text-muted mt-3 mb-0">Inscrit le @profil.DateInscription.ToLocalTime().ToString("dd/MM/yyyy")</p>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="panel">
+                <h5 class="mb-3">Modifier mes informations</h5>
+                @if (message is not null) { <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div> }
+                <EditForm Model="form" OnValidSubmit="Enregistrer">
+                    <DataAnnotationsValidator /><ValidationSummary />
+                    <div class="row">
+                        <div class="col-md-6 mb-3"><label class="form-label">Nom</label><InputText class="form-control" @bind-Value="form.Nom" /></div>
+                        <div class="col-md-6 mb-3"><label class="form-label">Prénom</label><InputText class="form-control" @bind-Value="form.Prenom" /></div>
+                    </div>
+                    <button class="btn btn-primary"><i class="bi bi-check2"></i> Enregistrer</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ProfilDto? profil;
+    private readonly UpdateProfilDto form = new();
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        profil = (await Api.MoiAsync()).Value;
+        if (profil is not null) { form.Nom = profil.Nom; form.Prenom = profil.Prenom; }
+    }
+
+    private async Task Enregistrer()
+    {
+        var r = await Api.ModifierProfilAsync(form);
+        ok = r.Ok;
+        message = r.Ok ? "Profil mis à jour." : r.Error;
+    }
+}

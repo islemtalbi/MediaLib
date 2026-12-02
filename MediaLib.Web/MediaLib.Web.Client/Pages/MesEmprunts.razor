@@ -1,0 +1,74 @@
+﻿@page "/mes-emprunts"
+@attribute [Authorize]
+@inject MediaLibApi Api
+
+<PageTitle>Mes emprunts</PageTitle>
+<div class="page-header"><h1><i class="bi bi-bookmark-check"></i> Mes emprunts</h1></div>
+
+@if (erreur is not null) { <div class="alert alert-danger">@erreur</div> }
+@if (emprunts is null)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="stat"><div class="num">@enCours.Count()</div>En cours</div></div>
+        <div class="col-6 col-md-3"><div class="stat"><div class="num">@(5 - enCours.Count())</div>Emprunts restants</div></div>
+        <div class="col-6 col-md-3"><div class="stat"><div class="num text-danger">@enCours.Count(e => e.EnRetard)</div>En retard</div></div>
+        <div class="col-6 col-md-3"><div class="stat"><div class="num">@historique.Count()</div>Rendus</div></div>
+    </div>
+
+    <h2 class="h4">En cours</h2>
+    @if (!enCours.Any())
+    {
+        <div class="panel text-muted text-center">Aucun emprunt en cours. <a href="catalogue">Parcourir le catalogue</a></div>
+    }
+    @foreach (var e in enCours)
+    {
+        <div class="loan-card @(e.EnRetard ? "late" : "")">
+            <div>
+                <a href="livres/@e.LivreId" class="fw-semibold text-decoration-none">@e.LivreTitre</a>
+                <div class="small text-muted">Emprunté le @e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+            </div>
+            <div class="text-end">
+                <div>À rendre avant le <strong>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</strong></div>
+                @if (e.EnRetard) { <span class="pill pill-ko"><i class="bi bi-exclamation-triangle"></i> En retard</span> }
+                else { <span class="pill pill-ok">@JoursRestants(e) jour(s) restant(s)</span> }
+            </div>
+        </div>
+    }
+
+    <h2 class="h4 mt-4">Historique</h2>
+    @if (!historique.Any())
+    {
+        <div class="panel text-muted text-center">Aucun livre rendu pour l'instant.</div>
+    }
+    @foreach (var e in historique)
+    {
+        <div class="loan-card done">
+            <div>
+                <span class="fw-semibold">@e.LivreTitre</span>
+                <div class="small text-muted">Emprunté le @e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+            </div>
+            <span class="pill pill-gray"><i class="bi bi-check2"></i> Rendu le @e.DateRetourEffective!.Value.ToLocalTime().ToString("dd/MM/yyyy")</span>
+        </div>
+    }
+}
+
+@code {
+    private List<EmpruntDto>? emprunts;
+    private string? erreur;
+    private IEnumerable<EmpruntDto> enCours => emprunts!.Where(e => e.DateRetourEffective is null);
+    private IEnumerable<EmpruntDto> historique => emprunts!.Where(e => e.DateRetourEffective is not null);
+
+    private static int JoursRestants(EmpruntDto e) =>
+        Math.Max(0, (int)Math.Ceiling((e.DateRetourPrevue - DateTime.UtcNow).TotalDays));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.MesEmpruntsAsync();
+        erreur = r.Ok ? null : r.Error;
+        emprunts = r.Value ?? [];
+    }
+}

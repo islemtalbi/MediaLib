@@ -1,0 +1,63 @@
+﻿@inject MediaLibApi Api
+@inject IJSRuntime JS
+
+@if (message is not null) { <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div> }
+
+<button class="btn btn-primary mb-3" @onclick="Nouveau"><i class="bi bi-plus-lg"></i> Nouvelle catégorie</button>
+
+@if (form is not null)
+{
+    <EditForm Model="form" OnValidSubmit="Enregistrer" class="panel mb-4">
+        <h5 class="mb-3">@(editId is null ? "Nouvelle catégorie" : "Modifier la catégorie")</h5>
+        <DataAnnotationsValidator /><ValidationSummary />
+        <div class="mb-3"><label class="form-label">Libellé</label><InputText class="form-control" @bind-Value="form.Libelle" /></div>
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Enregistrer</button>
+        <button type="button" class="btn btn-outline-secondary ms-2" @onclick="() => form = null">Annuler</button>
+    </EditForm>
+}
+
+<table class="table table-hover">
+    <thead><tr><th>Libellé</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var c in categories)
+    {
+        <tr>
+            <td><span class="book-cat">@c.Libelle</span></td>
+            <td class="text-end">
+                <button class="btn btn-sm btn-outline-primary" @onclick="() => Editer(c)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger" @onclick="() => Supprimer(c)"><i class="bi bi-trash"></i></button>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+@code {
+    private List<CategorieDto> categories = [];
+    private CategorieCreateDto? form;
+    private int? editId;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync() => await Charger();
+    private async Task Charger() => categories = (await Api.CategoriesAsync()).Value ?? [];
+    private void Nouveau() { editId = null; form = new(); }
+    private void Editer(CategorieDto c) { editId = c.Id; form = new() { Libelle = c.Libelle }; }
+
+    private async Task Enregistrer()
+    {
+        var r = editId is null ? await Api.CreerCategorieAsync(form!) : await Api.ModifierCategorieAsync(editId.Value, form!);
+        ok = r.Ok;
+        message = r.Ok ? "Catégorie enregistrée." : r.Error;
+        if (r.Ok) { form = null; await Charger(); }
+    }
+
+    private async Task Supprimer(CategorieDto c)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Supprimer la catégorie « {c.Libelle} » ?")) return;
+        var r = await Api.SupprimerCategorieAsync(c.Id);
+        ok = r.Ok;
+        message = r.Ok ? "Catégorie supprimée." : r.Error;
+        if (r.Ok) await Charger();
+    }
+}

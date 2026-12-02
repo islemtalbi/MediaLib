@@ -1,0 +1,44 @@
+﻿@inject AuthService Auth
+@inject NavigationManager Nav
+
+<nav class="navbar navbar-expand-lg navbar-dark navbar-medialib px-3">
+    <a class="navbar-brand" href="">📚 MediaLib</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="menu">
+        <ul class="navbar-nav me-auto gap-1">
+            <li class="nav-item"><NavLink class="nav-link" href="catalogue"><i class="bi bi-book"></i> Catalogue</NavLink></li>
+            <AuthorizeView>
+                <Authorized>
+                    <li class="nav-item"><NavLink class="nav-link" href="mes-emprunts"><i class="bi bi-bookmark-check"></i> Mes emprunts</NavLink></li>
+                </Authorized>
+            </AuthorizeView>
+            <AuthorizeView Roles="Bibliothecaire,Admin">
+                <li class="nav-item"><NavLink class="nav-link" href="gestion"><i class="bi bi-gear"></i> Gestion</NavLink></li>
+                <li class="nav-item"><NavLink class="nav-link" href="suivi"><i class="bi bi-clipboard-data"></i> Suivi</NavLink></li>
+            </AuthorizeView>
+            <AuthorizeView Roles="Admin">
+                <li class="nav-item"><NavLink class="nav-link" href="admin"><i class="bi bi-shield-lock"></i> Administration</NavLink></li>
+            </AuthorizeView>
+        </ul>
+        <AuthorizeView>
+            <Authorized>
+                <a class="text-light me-3 text-decoration-none" href="profil"><i class="bi bi-person-circle"></i> @context.User.Identity?.Name</a>
+                <button class="btn btn-sm btn-outline-light" @onclick="Deconnexion"><i class="bi bi-box-arrow-right"></i> Déconnexion</button>
+            </Authorized>
+            <NotAuthorized>
+                <a class="btn btn-sm btn-outline-light me-2" href="connexion">Connexion</a>
+                <a class="btn btn-sm btn-light" href="inscription">Inscription</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</nav>
+
+@code {
+    private async Task Deconnexion()
+    {
+        await Auth.DeconnexionAsync();
+        Nav.NavigateTo("");
+    }
+}

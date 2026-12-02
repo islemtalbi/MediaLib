@@ -1,0 +1,85 @@
+﻿@page "/admin"
+@attribute [Authorize(Roles = "Admin")]
+@using System.Security.Claims
+@inject MediaLibApi Api
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Administration</PageTitle>
+<div class="page-header"><h1><i class="bi bi-shield-lock"></i> Administration</h1></div>
+
+@if (message is not null) { <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div> }
+
+@if (users is null)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="stat"><div class="num">@users.Count</div>Utilisateurs</div></div>
+        <div class="col-6 col-md-3"><div class="stat"><div class="num">@users.Count(u => u.Actif)</div>Actifs</div></div>
+        <div class="col-6 col-md-3"><div class="stat"><div class="num text-danger">@users.Count(u => !u.Actif)</div>Désactivés</div></div>
+        <div class="col-6 col-md-3"><div class="stat"><div class="num">@users.Count(u => u.Role != "Membre")</div>Personnel</div></div>
+    </div>
+
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Nom</th><th>Email</th><th style="width:220px">Rôle</th><th>Compte</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var u in users)
+        {
+            <tr>
+                <td class="fw-semibold">@u.Prenom @u.Nom</td>
+                <td>@u.Email</td>
+                <td>
+                    <select class="form-select form-select-sm" value="@u.Role" disabled="@(u.Id == monId)"
+                            @onchange="e => ChangerRole(u, e.Value!.ToString()!)">
+                        <option value="Membre">Membre</option>
+                        <option value="Bibliothecaire">Bibliothecaire</option>
+                        <option value="Admin">Admin</option>
+                    </select>
+                </td>
+                <td><span class="pill @(u.Actif ? "pill-ok" : "pill-ko")">@(u.Actif ? "Actif" : "Désactivé")</span></td>
+                <td class="text-end">
+                    @if (u.Id != monId)
+                    {
+                        <button class="btn btn-sm @(u.Actif ? "btn-outline-danger" : "btn-outline-success")" @onclick="() => Basculer(u)">
+                            <i class="bi @(u.Actif ? "bi-person-x" : "bi-person-check")"></i> @(u.Actif ? "Désactiver" : "Activer")
+                        </button>
+                    }
+                    else { <span class="small text-muted">Vous</span> }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<UtilisateurAdminDto>? users;
+    private string? monId, message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        monId = (await AuthState.GetAuthenticationStateAsync()).User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        await Charger();
+    }
+
+    private async Task Charger() => users = (await Api.UtilisateursAsync()).Value ?? [];
+
+    private async Task ChangerRole(UtilisateurAdminDto u, string role)
+    {
+        var r = await Api.ChangerRoleAsync(u.Id, role);
+        ok = r.Ok;
+        message = r.Ok ? $"Rôle de {u.Email} : {role}." : r.Error;
+        await Charger();
+    }
+
+    private async Task Basculer(UtilisateurAdminDto u)
+    {
+        var r = u.Actif ? await Api.DesactiverAsync(u.Id) : await Api.ActiverAsync(u.Id);
+        ok = r.Ok;
+        message = r.Ok ? $"Compte {u.Email} {(u.Actif ? "désactivé" : "réactivé")}." : r.Error;
+        await Charger();
+    }
+}

@@ -1,0 +1,111 @@
+﻿@inject MediaLibApi Api
+@inject IJSRuntime JS
+
+@if (message is not null) { <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div> }
+
+<button class="btn btn-primary mb-3" @onclick="Nouveau"><i class="bi bi-plus-lg"></i> Nouveau livre</button>
+
+@if (form is not null)
+{
+    <EditForm Model="form" OnValidSubmit="Enregistrer" class="panel mb-4">
+        <h5 class="mb-3">@(editId is null ? "Nouveau livre" : "Modifier le livre")</h5>
+        <DataAnnotationsValidator /><ValidationSummary />
+        <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Titre</label><InputText class="form-control" @bind-Value="form.Titre" /></div>
+            <div class="col-md-3"><label class="form-label">ISBN (10 ou 13 chiffres)</label><InputText class="form-control" @bind-Value="form.Isbn" /></div>
+            <div class="col-md-3"><label class="form-label">Année</label><InputNumber class="form-control" @bind-Value="form.AnneePublication" /></div>
+            <div class="col-md-4">
+                <label class="form-label">Auteur</label>
+                <InputSelect class="form-select" @bind-Value="form.AuteurId">
+                    <option value="0">— Choisir —</option>
+                    @foreach (var a in auteurs) { <option value="@a.Id">@a.Prenom @a.Nom</option> }
+                </InputSelect>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Catégorie</label>
+                <InputSelect class="form-select" @bind-Value="form.CategorieId">
+                    <option value="0">— Choisir —</option>
+                    @foreach (var c in categories) { <option value="@c.Id">@c.Libelle</option> }
+                </InputSelect>
+            </div>
+            <div class="col-md-4"><label class="form-label">Exemplaires</label><InputNumber class="form-control" @bind-Value="form.NombreExemplaires" /></div>
+            <div class="col-12"><label class="form-label">Résumé</label><InputTextArea class="form-control" rows="3" @bind-Value="form.Resume" /></div>
+            <div class="col-12"><label class="form-label">URL de couverture (optionnel)</label><InputText class="form-control" @bind-Value="form.CouvertureUrl" /></div>
+        </div>
+        <div class="mt-3">
+            <button class="btn btn-primary"><i class="bi bi-check2"></i> Enregistrer</button>
+            <button type="button" class="btn btn-outline-secondary ms-2" @onclick="() => form = null">Annuler</button>
+        </div>
+    </EditForm>
+}
+
+<table class="table table-hover">
+    <thead><tr><th>Titre</th><th>Auteur</th><th>Catégorie</th><th>Disponibilité</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var l in livres)
+    {
+        <tr>
+            <td class="fw-semibold">@l.Titre</td>
+            <td>@l.AuteurNom</td>
+            <td><span class="book-cat">@l.CategorieLibelle</span></td>
+            <td><span class="pill @(l.NombreDisponibles > 0 ? "pill-ok" : "pill-ko")">@l.NombreDisponibles / @l.NombreExemplaires</span></td>
+            <td class="text-end">
+                <button class="btn btn-sm btn-outline-primary" @onclick="() => Editer(l)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger" @onclick="() => Supprimer(l)"><i class="bi bi-trash"></i></button>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+@code {
+    private List<LivreDto> livres = [];
+    private List<AuteurDto> auteurs = [];
+    private List<CategorieDto> categories = [];
+    private LivreCreateDto? form;
+    private int? editId;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        auteurs = (await Api.AuteursAsync()).Value ?? [];
+        categories = (await Api.CategoriesAsync()).Value ?? [];
+        await Charger();
+    }
+
+    private async Task Charger() =>
+        livres = (await Api.LivresAsync(null, null, "titre", 1, 100)).Value?.Items.ToList() ?? [];
+
+    private void Nouveau() { editId = null; form = new LivreCreateDto(); }
+
+    private void Editer(LivreDto l)
+    {
+        editId = l.Id;
+        form = new LivreCreateDto
+        {
+            Titre = l.Titre, Isbn = l.Isbn, Resume = l.Resume, AnneePublication = l.AnneePublication,
+            NombreExemplaires = l.NombreExemplaires, CouvertureUrl = l.CouvertureUrl,
+            AuteurId = l.AuteurId, CategorieId = l.CategorieId
+        };
+    }
+
+    private async Task Enregistrer()
+    {
+        var r = editId is null
+            ? await Api.CreerLivreAsync(form!)
+            : await Api.ModifierLivreAsync(editId.Value, form!);
+        ok = r.Ok;
+        message = r.Ok ? "Livre enregistré." : r.Error;
+        if (r.Ok) { form = null; await Charger(); }
+    }
+
+    private async Task Supprimer(LivreDto l)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Supprimer « {l.Titre} » ?")) return;
+        var r = await Api.SupprimerLivreAsync(l.Id);
+        ok = r.Ok;
+        message = r.Ok ? "Livre supprimé." : r.Error;
+        if (r.Ok) await Charger();
+    }
+}

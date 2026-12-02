@@ -1,0 +1,106 @@
+﻿@page "/livres/{Id:int}"
+@inject MediaLibApi Api
+
+<PageTitle>Détail du livre</PageTitle>
+
+@if (chargement)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else if (livre is null)
+{
+    <div class="alert alert-danger">Livre introuvable.</div>
+    <a href="catalogue" class="btn btn-outline-primary">Retour au catalogue</a>
+}
+else
+{
+    <a href="catalogue" class="text-decoration-none"><i class="bi bi-arrow-left"></i> Retour au catalogue</a>
+    <div class="row g-4 mt-1">
+        <div class="col-md-4">
+            <div class="detail-cover" style="@CoverStyle">
+                @if (string.IsNullOrWhiteSpace(livre.CouvertureUrl))
+                {
+                    <span class="book-initials">@Initiales</span>
+                }
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="panel">
+                <span class="book-cat">@livre.CategorieLibelle</span>
+                <h1 class="mt-2">@livre.Titre</h1>
+                <p class="text-muted fs-5"><i class="bi bi-person"></i> @livre.AuteurNom · @livre.AnneePublication</p>
+                <p>@livre.Resume</p>
+
+                <ul class="info-list mb-3">
+                    <li><span>ISBN</span><strong>@livre.Isbn</strong></li>
+                    <li><span>Exemplaires</span><strong>@livre.NombreExemplaires</strong></li>
+                    <li>
+                        <span>Disponibilité</span>
+                        <span class="pill @(livre.NombreDisponibles > 0 ? "pill-ok" : "pill-ko")">
+                            @(livre.NombreDisponibles > 0 ? $"{livre.NombreDisponibles} disponible(s)" : "Indisponible")
+                        </span>
+                    </li>
+                </ul>
+
+                @if (message is not null)
+                {
+                    <div class="alert @(succes ? "alert-success" : "alert-danger")"><i class="bi @(succes ? "bi-check-circle" : "bi-exclamation-triangle")"></i> @message</div>
+                }
+
+                <AuthorizeView>
+                    <Authorized>
+                        <button class="btn btn-primary btn-lg" disabled="@(livre.NombreDisponibles == 0 || occupe)" @onclick="Emprunter">
+                            <i class="bi bi-bookmark-plus"></i> @(livre.NombreDisponibles == 0 ? "Indisponible" : "Emprunter ce livre")
+                        </button>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="btn btn-outline-primary btn-lg"
+                           href="connexion?returnUrl=@Uri.EscapeDataString($"livres/{Id}")"><i class="bi bi-box-arrow-in-right"></i> Connectez-vous pour emprunter</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private LivreDto? livre;
+    private bool chargement = true, occupe, succes;
+    private string? message;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        chargement = true;
+        message = null;
+        livre = (await Api.LivreAsync(Id)).Value;
+        chargement = false;
+    }
+
+    private async Task Emprunter()
+    {
+        occupe = true;
+        var r = await Api.EmprunterAsync(Id);
+        succes = r.Ok;
+        message = r.Ok
+            ? $"Emprunt enregistré. À rendre avant le {r.Value!.DateRetourPrevue.ToLocalTime():dd/MM/yyyy}."
+            : r.Error;
+        livre = (await Api.LivreAsync(Id)).Value;
+        occupe = false;
+    }
+
+    private string CoverStyle
+    {
+        get
+        {
+            if (livre is null) return "";
+            if (!string.IsNullOrWhiteSpace(livre.CouvertureUrl)) return $"background-image:url('{livre.CouvertureUrl}')";
+            var h = (livre.Id * 47) % 360;
+            return $"background:linear-gradient(135deg,hsl({h},55%,45%),hsl({(h + 40) % 360},60%,32%))";
+        }
+    }
+
+    private string Initiales => livre is null ? "" :
+        string.Concat(livre.Titre.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(m => char.IsLetterOrDigit(m[0])).Take(2).Select(m => char.ToUpper(m[0])));
+}

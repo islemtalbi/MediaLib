@@ -1,0 +1,85 @@
+﻿@page "/suivi"
+@attribute [Authorize(Roles = "Bibliothecaire,Admin")]
+@inject MediaLibApi Api
+
+<PageTitle>Suivi des emprunts</PageTitle>
+<div class="page-header"><h1><i class="bi bi-clipboard-data"></i> Suivi des emprunts</h1></div>
+
+<div class="filter-bar">
+    <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="retard" @bind="enRetard" @bind:after="Charger" />
+        <label class="form-check-label" for="retard">Afficher seulement les emprunts en retard</label>
+    </div>
+</div>
+
+@if (message is not null) { <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div> }
+
+@if (emprunts is null)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else if (emprunts.Count == 0)
+{
+    <div class="panel text-center text-muted">Aucun emprunt.</div>
+}
+else
+{
+    <table class="table table-hover">
+        <thead><tr><th>Livre</th><th>Utilisateur</th><th>Emprunté le</th><th>Retour prévu</th><th>Statut</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var e in emprunts)
+        {
+            <tr>
+                <td class="fw-semibold">@e.LivreTitre</td>
+                <td>
+                    @if (!string.IsNullOrEmpty(e.UtilisateurNom))
+                    {
+                        <div class="fw-semibold">@e.UtilisateurNom</div>
+                        <div class="small text-muted">@e.UtilisateurEmail</div>
+                    }
+                    else
+                    {
+                        <span class="small text-muted" title="@e.UtilisateurId">@e.UtilisateurId[..8]…</span>
+                    }
+                </td>
+                <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                <td>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                <td>
+                    @if (e.DateRetourEffective is not null) { <span class="pill pill-gray">Rendu</span> }
+                    else if (e.EnRetard) { <span class="pill pill-ko">En retard</span> }
+                    else { <span class="pill pill-ok">En cours</span> }
+                </td>
+                <td class="text-end">
+                    @if (e.DateRetourEffective is null)
+                    {
+                        <button class="btn btn-sm btn-primary" @onclick="() => Retour(e)"><i class="bi bi-arrow-return-left"></i> Retour</button>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<EmpruntDto>? emprunts;
+    private bool enRetard, ok;
+    private string? message;
+
+    protected override async Task OnInitializedAsync() => await Charger();
+
+    private async Task Charger()
+    {
+        var r = await Api.TousLesEmpruntsAsync(enRetard);
+        if (!r.Ok) { ok = false; message = r.Error; }
+        emprunts = r.Value ?? [];
+    }
+
+    private async Task Retour(EmpruntDto e)
+    {
+        var r = await Api.RetournerAsync(e.Id);
+        ok = r.Ok;
+        message = r.Ok ? $"Retour enregistré : {e.LivreTitre}." : r.Error;
+        await Charger();
+    }
+}

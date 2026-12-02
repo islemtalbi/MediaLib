@@ -1,0 +1,38 @@
+﻿@page "/"
+@inject MediaLibApi Api
+
+<PageTitle>MediaLib</PageTitle>
+
+<div class="hero mb-5">
+    <h1 class="display-5">Bienvenue à la médiathèque</h1>
+    <p class="lead mb-4">Consultez le catalogue, empruntez jusqu'à 5 livres pour 21 jours.</p>
+    <a class="btn btn-light btn-lg" href="catalogue"><i class="bi bi-search"></i> Parcourir le catalogue</a>
+</div>
+
+<h2>Derniers livres ajoutés</h2>
+@if (livres is null)
+{
+    <p>Chargement…</p>
+}
+else if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+else
+{
+    <div class="row">
+        @foreach (var l in livres) { <LivreCard Livre="l" /> }
+    </div>
+}
+
+@code {
+    private List<LivreDto>? livres;
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.LivresAsync(null, null, "recent", 1, 4);
+        erreur = r.Ok ? null : r.Error;
+        livres = r.Value?.Items.ToList() ?? [];
+    }
+}

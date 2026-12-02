@@ -1,0 +1,93 @@
+﻿@page "/catalogue"
+@inject MediaLibApi Api
+
+<PageTitle>Catalogue</PageTitle>
+
+<div class="page-header"><h1><i class="bi bi-book"></i> Catalogue</h1></div>
+
+<div class="filter-bar">
+    <div class="row g-2">
+        <div class="col-md-5">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input class="form-control" placeholder="Titre ou auteur…"
+                       @bind="recherche" @bind:event="oninput" @onkeydown="OnKey" />
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" @bind="categorieId" @bind:after="Rechercher">
+                <option value="">Toutes les catégories</option>
+                @foreach (var c in categories)
+                {
+                    <option value="@c.Id">@c.Libelle</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" @bind="tri" @bind:after="Rechercher">
+                <option value="titre">Titre (A-Z)</option>
+                <option value="titre_desc">Titre (Z-A)</option>
+                <option value="annee">Année (ancien d'abord)</option>
+                <option value="annee_desc">Année (récent d'abord)</option>
+                <option value="recent">Derniers ajouts</option>
+            </select>
+        </div>
+        <div class="col-md-1"><button class="btn btn-primary w-100" @onclick="Rechercher">OK</button></div>
+    </div>
+</div>
+
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+@if (resultat is null)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else if (resultat.Items.Count == 0)
+{
+    <div class="panel text-center text-muted py-5"><i class="bi bi-emoji-frown fs-1"></i><p class="mt-2">Aucun livre trouvé.</p></div>
+}
+else
+{
+    <p class="text-muted">@resultat.TotalCount livre(s)</p>
+    <div class="row">
+        @foreach (var l in resultat.Items)
+        {
+            <LivreCard Livre="l" />
+        }
+    </div>
+    <div class="pager">
+        <button class="btn btn-outline-primary" disabled="@(page <= 1)" @onclick="Precedent"><i class="bi bi-chevron-left"></i> Précédent</button>
+        <span>Page <strong>@resultat.Page</strong> / @Math.Max(resultat.TotalPages, 1)</span>
+        <button class="btn btn-outline-primary" disabled="@(page >= resultat.TotalPages)" @onclick="Suivant">Suivant <i class="bi bi-chevron-right"></i></button>
+    </div>
+}
+
+@code {
+    private string? recherche;
+    private int? categorieId;
+    private string tri = "titre";
+    private int page = 1;
+    private List<CategorieDto> categories = [];
+    private PagedResult<LivreDto>? resultat;
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = (await Api.CategoriesAsync()).Value ?? [];
+        await Charger();
+    }
+
+    private async Task Charger()
+    {
+        var r = await Api.LivresAsync(recherche, categorieId, tri, page, 8);
+        erreur = r.Ok ? null : r.Error;
+        resultat = r.Value;
+    }
+
+    private async Task Rechercher() { page = 1; await Charger(); }
+    private async Task OnKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Rechercher(); }
+    private async Task Precedent() { page--; await Charger(); }
+    private async Task Suivant() { page++; await Charger(); }
+}
